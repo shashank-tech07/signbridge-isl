@@ -1,0 +1,12 @@
+{
+  "max_distance": 0.9942608332633988,
+  "ratio": 2.5,
+  "min_motion": 0.0631559020280838,
+  "validation": {
+    "correct_accepted": 357,
+    "wrong_accepted": 10,
+    "synthetic_accepted": 4,
+    "synthetic_count": 212,
+    "previous_correct_accepted": 377
+  }
+}

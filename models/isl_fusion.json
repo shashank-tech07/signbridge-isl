@@ -1,0 +1,7 @@
+{
+  "weight": 0.3,
+  "validation_gru": 0.9009,
+  "test_cnn": 0.9118,
+  "test_gru": 0.9056,
+  "test_fusion": 0.94
+}

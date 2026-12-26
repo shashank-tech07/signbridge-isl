@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#040914">
+  <meta name="description" content="SignBridge — Real-time Indian Sign Language (ISL) translation platform powered by a 262-sign CNN + GRU fusion model.">
+  <title>SignBridge — ISL Translation Platform</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop stop-color='%2338bdf8'/><stop offset='1' stop-color='%2314b8a6'/></linearGradient></defs><rect width='32' height='32' rx='8' fill='url(%23g)'/><text x='16' y='22' text-anchor='middle' font-family='system-ui,sans-serif' font-size='18' font-weight='800' fill='%23040914'>S</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <script src="/landmarks.js" defer></script>
+  <script src="/workspace.js" defer></script>
+  <script src="/practice.js" defer></script>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow glow-blue" aria-hidden="true"></div>
+  <div class="bg-glow glow-teal" aria-hidden="true"></div>
+  <div class="bg-glow glow-deep" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#translate" class="brand" aria-label="SignBridge home">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span class="brand-text">Sign<span>Bridge</span></span>
+        <span class="brand-badge">ISL</span>
+      </a>
+
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mainNav">
+        <span></span><span></span><span></span>
+      </button>
+
+      <nav id="mainNav" class="main-nav" aria-label="Workspace navigation">
+        <a href="#translate" data-page="translate">Translator</a>
+        <a href="#dashboard" data-page="dashboard">Dashboard</a>
+        <a href="#history" data-page="history">History</a>
+        <a href="#builder" data-page="builder">Sign builder</a>
+        <a href="#dictionary" data-page="dictionary">Dictionary</a>
+        <a href="#settings" data-page="settings">Settings</a>
+      </nav>
+
+      <div class="topbar-status">
+        <span class="connection" id="connection" role="status" aria-live="polite">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="connectionText">Connecting</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ==================== TRANSLATOR PAGE ==================== -->
+    <section id="translate" class="page">
+      <div class="hero-intro">
+        <div class="eyebrow">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          INDIAN SIGN LANGUAGE · 262-SIGN CNN + GRU MODEL
+        </div>
+        <h1>Bridge every conversation<span class="accent">.</span></h1>
+        <p class="hero-sub">Real-time isolated Indian Sign Language recognition with live hand landmark feedback, confidence filtering, non-sign rejection, and text-to-speech output.</p>
+        <div class="hero-chips">
+          <span class="info-chip"><strong id="chipClasses">262</strong> ISL signs</span>
+          <span class="info-chip"><strong id="chipAccuracy">94.0%</strong> fusion test acc</span>
+          <span class="info-chip">Isolated signs · On-device landmarks</span>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- CAMERA INPUT PANEL -->
+        <article class="panel glass-card camera-panel">
+          <div class="panel-head">
+            <div>
+              <span class="kicker">01 / LIVE INPUT</span>
+              <h2>Camera workspace</h2>
+            </div>
+            <div class="head-badges">
+              <span class="pill landmark-pill" id="landmarkState" title="Client-side hand landmark overlay status">Landmarks: Idle</span>
+              <span class="pill" id="cameraState">Standby</span>
+            </div>
+          </div>
+
+          <div class="camera-stage" id="cameraStage">
+            <video id="video" autoplay muted playsinline></video>
+            <canvas id="landmarkCanvas" aria-hidden="true"></canvas>
+
+            <div class="camera-empty" id="cameraEmpty">
+              <div class="camera-orb" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 7l-7 5 7 5V7z"></path>
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                </svg>
+              </div>
+              <strong>Camera is standby</strong>
+              <small>Start your camera to begin ISL recognition</small>
+              <button class="link-inline" type="button" id="openCameraHelp">Camera permission guide</button>
+            </div>
+
+            <div class="frame-guide" id="frameGuide" hidden aria-hidden="true">
+              <span class="corner tl"></span>
+              <span class="corner tr"></span>
+              <span class="corner bl"></span>
+              <span class="corner br"></span>
+              <span class="guide-label">Keep hands &amp; shoulders inside frame</span>
+            </div>
+
+            <div class="capture-overlay" id="captureOverlay" hidden aria-live="polite">
+              <span class="capture-phase" id="capturePhase">Get ready</span>
+              <strong class="capture-count" id="captureCount">3</strong>
+            </div>
+
+            <div class="capture-progress" id="captureProgress" hidden aria-hidden="true">
+              <div class="capture-progress-bar" id="captureProgressBar"></div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button class="primary" id="cameraButton" type="button">Start camera</button>
+            <button class="accent-btn" id="recognizeButton" type="button" disabled>Recognize sign</button>
+            <button class="secondary icon-btn" id="flipCameraButton" type="button" title="Switch front / rear camera" aria-label="Switch camera" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 10c0-4.4-3.6-8-8-8-2.8 0-5.2 1.4-6.7 3.6L3 8"></path>
+                <path d="M3 3v5h5"></path>
+                <path d="M4 14c0 4.4 3.6 8 8 8 2.8 0 5.2-1.4 6.7-3.6L21 16"></path>
+                <path d="M21 21v-5h-5"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div class="toggles-row">
+            <label class="switch-label">
+              <input type="checkbox" id="autoRecognize" disabled>
+              <span>Continuous capture</span>
+            </label>
+            <label class="switch-label">
+              <input type="checkbox" id="toggleLandmarks" checked>
+              <span>Hand landmarks</span>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Recognition model</span>
+            <select id="recognitionMode">
+              <option value="isl">ISL vocabulary · 262 signs (CNN + GRU fusion)</option>
+              <option value="alphabet" disabled>Personal ISL alphabet · train in Sign builder</option>
+              <option value="greetings">ISL greetings · Hello / Thank you (reference)</option>
+              <option value="include">INCLUDE50 · separate experimental LSTM</option>
+            </select>
+          </label>
+
+          <div class="upload-zone" id="uploadZone">
+            <div class="upload-head">
+              <span class="kicker">VIDEO UPLOAD</span>
+              <small>WebM, MP4, MOV · max 16 MB</small>
+            </div>
+            <label class="upload-drop" for="videoUpload" id="uploadDrop">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span id="uploadFileName">Drop a video file here or click to browse</span>
+              <input type="file" id="videoUpload" accept="video/*">
+            </label>
+            <video id="uploadPreview" class="upload-preview" controls playsinline muted hidden></video>
+            <div class="upload-actions">
+              <button class="secondary" id="testUpload" type="button" disabled>Recognize uploaded video</button>
+              <button class="ghost-btn" id="clearUpload" type="button" hidden>Remove</button>
+            </div>
+          </div>
+
+          <p class="hint" id="cameraPracticeFeedback" aria-live="polite"></p>
+          <div class="quick-row">
+            <button class="ghost-btn" id="jumpPractice" type="button">↓ Try practice demonstration</button>
+          </div>
+        </article>
+
+        <!-- RESULT OUTPUT PANEL -->
+        <article class="panel glass-card result-panel">
+          <div class="panel-head">
+            <div>
+              <span class="kicker">02 / OUTPUT</span>
+              <h2>Recognition result</h2>
+            </div>
+            <span class="status-badge idle" id="resultBadge">Waiting</span>
+          </div>
+
+          <div class="result-box" id="resultBox" aria-live="polite">
+            <span class="kicker">PREDICTED SIGN</span>
+            <strong id="prediction">Waiting</strong>
+            <div class="confidence-wrap" id="confidenceWrap" hidden>
+              <div class="confidence-meta">
+                <span id="confidenceLabel">Confidence</span>
+                <span id="confidencePercent" class="mono">0%</span>
+              </div>
+              <div class="confidence-track">
+                <div class="confidence-fill" id="confidenceFill"></div>
+              </div>
+            </div>
+            <span id="score" class="result-detail">Start the camera or upload a video to recognize an ISL sign.</span>
+          </div>
+
+          <div class="meta-grid" id="metaGrid" hidden>
+            <div class="meta-tile">
+              <span class="meta-key">Source</span>
+              <span class="meta-val" id="metaSource">—</span>
+            </div>
+            <div class="meta-tile">
+              <span class="meta-key">Engine</span>
+              <span class="meta-val" id="metaEngine">—</span>
+            </div>
+            <div class="meta-tile">
+              <span class="meta-key">Latency</span>
+              <span class="meta-val mono" id="metaLatency">—</span>
+            </div>
+          </div>
+
+          <div class="suggestions-box" id="suggestionsBox" hidden>
+            <span class="kicker">TOP CANDIDATES</span>
+            <div id="suggestionsList" class="suggestions-list"></div>
+          </div>
+
+          <div class="controls result-actions">
+            <button class="secondary" id="speakButton" type="button" disabled>Speak</button>
+            <button class="secondary" id="copyButton" type="button" disabled>Copy</button>
+            <button class="secondary" id="clearButton" type="button">Clear</button>
+          </div>
+
+          <div class="reject-card">
+            <div class="reject-info">
+              <strong>Non-sign rejection</strong>
+              <p class="hint" id="backgroundMessage" aria-live="polite">Flag an unwanted movement so similar clips are filtered out.</p>
+            </div>
+            <button class="danger-outline" id="markBackground" type="button" disabled>Mark as non-sign</button>
+          </div>
+
+          <div class="note">
+            <strong>About ISL recognition</strong>
+            <p>SignBridge uses the trained 262-sign ISL CNN + GRU model (kept separate from INCLUDE50). Predictions below the confidence threshold or failing distance/motion rejection are shown as <em>Uncertain</em> rather than guessed. Continuous sentence translation is not yet supported.</p>
+          </div>
+        </article>
+      </div>
+
+      <!-- PRACTICE STUDIO -->
+      <article class="panel glass-card practice-panel" id="practice">
+        <div class="panel-head">
+          <div>
+            <span class="kicker">03 / PRACTICE STUDIO</span>
+            <h2>Try an ISL demonstration</h2>
+          </div>
+          <span class="pill">ISLRTC Official</span>
+        </div>
+        <div class="practice-grid">
+          <div class="practice-screen">
+            <button class="primary" id="playDemo" type="button">▶ Play ISL demonstration</button>
+            <iframe id="demoFrame" title="ISLRTC sign demonstration" hidden allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+          <div class="practice-controls">
+            <label class="field">
+              <span>Choose a practice sign</span>
+              <select id="practiceSign">
+                <option value="Hello">Hello</option>
+                <option value="Thank you">Thank you</option>
+              </select>
+            </label>
+            <p id="movement" class="movement-guide"></p>
+            <p class="hint">Watch the demonstration, then imitate the movement clearly in front of your camera.</p>
+            <div class="controls">
+              <button class="primary" id="practiceCamera" type="button">Try with camera</button>
+              <button class="secondary" id="teachSign" type="button">Teach my version (3 clips)</button>
+            </div>
+            <p class="hint practice-feedback" id="practiceFeedback" aria-live="polite"></p>
+            <p class="hint tiny">Demonstrations by the Indian Sign Language Research and Training Centre (ISLRTC). Video loads from YouTube when played.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ==================== DASHBOARD PAGE ==================== -->
+    <section id="dashboard" class="page" hidden>
+      <div class="page-intro">
+        <div class="eyebrow">ANALYTICS &amp; HEALTH</div>
+        <h1>Dashboard<span class="accent">.</span></h1>
+        <p>Live backend status, trained ISL model benchmarks, and local workspace activity.</p>
+      </div>
+
+      <div class="stats-grid">
+        <article class="panel glass-card stat-card">
+          <span class="kicker">ISL VOCABULARY</span>
+          <strong id="modelState">Checking</strong>
+          <small id="modelSub">Loading model status…</small>
+        </article>
+        <article class="panel glass-card stat-card">
+          <span class="kicker">FUSION TEST ACCURACY</span>
+          <strong id="statFusionAcc" class="mono">—</strong>
+          <small id="statFusionSub">CNN + Spatial GRU</small>
+        </article>
+        <article class="panel glass-card stat-card">
+          <span class="kicker">TOP-3 ACCURACY</span>
+          <strong id="statTop3" class="mono">—</strong>
+          <small id="statTestClips">From real held-out test split</small>
+        </article>
+        <article class="panel glass-card stat-card">
+          <span class="kicker">SAVED HISTORY</span>
+          <strong id="resultCount" class="mono">0</strong>
+          <small>Stored locally in browser</small>
+        </article>
+        <article class="panel glass-card stat-card">
+          <span class="kicker">PERSONAL SAMPLES</span>
+          <strong id="sampleCount" class="mono">0</strong>
+          <small>Custom landmark examples</small>
+        </article>
+        <article class="panel glass-card stat-card">
+          <span class="kicker">NON-SIGN FILTERS</span>
+          <strong id="bgSampleCount" class="mono">0</strong>
+          <small>Saved background movements</small>
+        </article>
+      </div>
+
+      <div class="dashboard-cols">
+        <article class="panel glass-card">
+          <div class="panel-head">
+            <div>
+              <span class="kicker">MODEL ARCHITECTURE</span>
+              <h2>ISL CNN + GRU Benchmarks</h2>
+            </div>
+            <span class="pill live" id="fusionBadge">Fusion</span>
+          </div>
+          <div id="benchmarkBars" class="benchmark-list">
+            <p class="hint">Connect to the Python backend to view real model metrics.</p>
+          </div>
+          <p class="hint tiny">Metrics are loaded live from <code>models/isl_vocabulary.json</code>, <code>models/isl_fusion.json</code>, and <code>models/isl_rejection.json</code>.</p>
+        </article>
+
+        <article class="panel glass-card">
+          <div class="panel-head">
+            <div>
+              <span class="kicker">QUICK ACTIONS</span>
+              <h2>Workspace tools</h2>
+            </div>
+          </div>
+          <div class="quick-links">
+            <a class="quick-tile" href="#translate">
+              <strong>Live Translator</strong>
+              <span>Webcam &amp; video recognition</span>
+            </a>
+            <a class="quick-tile" href="#builder">
+              <strong>Sign Builder</strong>
+              <span>Add custom signs &amp; A–Z alphabet</span>
+            </a>
+            <a class="quick-tile" href="#dictionary">
+              <strong>Sign Dictionary</strong>
+              <span>Browse 262 ISL signs</span>
+            </a>
+            <a class="quick-tile" href="#history">
+              <strong>History Log</strong>
+              <span>Review &amp; export results</span>
+            </a>
+          </div>
+        </article>
+      </div>
+
+      <div class="disclaimer-banner glass-card">
+        <strong>Responsible AI Notice:</strong> SignBridge is an assistive communication tool designed to support—never replace—certified Indian Sign Language interpreters in medical, legal, financial, or emergency settings.
+      </div>
+    </section>
+
+    <!-- ==================== HISTORY PAGE ==================== -->
+    <section id="history" class="page" hidden>
+      <div class="page-intro">
+        <div class="eyebrow">ACTIVITY LOG</div>
+        <h1>Recognition history<span class="accent">.</span></h1>
+        <p>Translations saved locally in this browser when history saving is enabled in Settings.</p>
+      </div>
+
+      <article class="panel glass-card">
+        <div class="panel-head wrap-head">
+          <div class="search-wrap">
+            <input type="search" id="historySearch" placeholder="Search history…" aria-label="Search recognition history">
+          </div>
+          <div class="controls inline-controls">
+            <button class="secondary" id="exportHistory" type="button">Export JSON</button>
+            <button class="danger-outline" id="clearHistory" type="button">Clear history</button>
+          </div>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </article>
+    </section>
+
+    <!-- ==================== SIGN BUILDER PAGE ==================== -->
+    <section id="builder" class="page" hidden>
+      <div class="page-intro">
+        <div class="eyebrow">PERSONAL VOCABULARY &amp; FINGERSPELLING</div>
+        <h1>Sign builder<span class="accent">.</span></h1>
+        <p>Record labeled examples for your own signs, or record 3+ clips per letter to train your personal ISL fingerspelling Spatial GRU model.</p>
+      </div>
+
+      <div class="workspace-grid">
+        <article class="panel glass-card">
+          <div class="panel-head">
+            <div>
+              <span class="kicker">01 / CAPTURE</span>
+              <h2>Record an example</h2>
+            </div>
+            <span class="pill" id="builderState">Standby</span>
+          </div>
+          <div class="camera-stage">
+            <video id="builderVideo" autoplay muted playsinline></video>
+            <canvas id="builderLandmarkCanvas" aria-hidden="true"></canvas>
+            <div class="camera-empty" id="builderEmpty">
+              <div class="camera-orb" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M23 7l-7 5 7 5V7z"></path>
+                  <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                </svg>
+              </div>
+              <strong>Camera is standby</strong>
+              <small>Start camera to record custom signs or alphabet clips</small>
+            </div>
+            <div class="frame-guide" id="builderFrameGuide" hidden aria-hidden="true">
+              <span class="corner tl"></span><span class="corner tr"></span>
+              <span class="corner bl"></span><span class="corner br"></span>
+            </div>
+          </div>
+          <div class="controls">
+            <button class="primary" id="builderCamera" type="button">Start camera</button>
+            <button class="secondary icon-btn" id="builderFlipButton" type="button" title="Switch front / rear camera" aria-label="Switch builder camera" disabled>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 10c0-4.4-3.6-8-8-8-2.8 0-5.2 1.4-6.7 3.6L3 8"></path>
+                <path d="M3 3v5h5"></path>
+                <path d="M4 14c0 4.4 3.6 8 8 8 2.8 0 5.2-1.4 6.7-3.6L21 16"></path>
+                <path d="M21 21v-5h-5"></path>
+              </svg>
+            </button>
+          </div>
+          <p class="hint">Keep both hands and shoulders clearly visible. Each capture records 3 seconds of video.</p>
+        </article>
+
+        <article class="panel glass-card">
+          <div class="panel-head">
+            <div>
+              <span class="kicker">02 / CUSTOM SIGN</span>
+              <h2>Sign details</h2>
+            </div>
+          </div>
+          <label class="field">
+            <span>Sign label</span>
+            <input id="sampleLabel" maxlength="60" placeholder="e.g. Thank you">
+          </label>
+          <label class="switch-label">
+            <input type="checkbox" id="keepVideo">
+            <span>Also save WebM video for Dictionary playback</span>
+          </label>
+          <div class="controls">
+            <button class="primary" id="saveSample" type="button" disabled>Record &amp; save example</button>
+          </div>
+          <p class="hint" id="builderMessage" aria-live="polite">Start the camera and enter a label.</p>
+
+          <div class="note">
+            <strong>Saved personal vocabulary</strong>
+            <div id="sampleList" class="entry-list"></div>
+          </div>
+        </article>
+      </div>
+
+      <article class="panel glass-card alphabet-panel">
+        <div class="panel-head wrap-head">
+          <div>
+            <span class="kicker">03 / FINGERSPELLING</span>
+            <h2>Personal ISL alphabet trainer (A–Z)</h2>
+          </div>
+          <span class="pill" id="alphabetReadyPill">Not trained</span>
+        </div>
+        <p class="hint">Record at least <strong>3 clips per letter</strong> for at least <strong>2 letters</strong> using your own ISL fingerspelling signs, then train the Spatial GRU classifier. Click any letter below to select it.</p>
+
+        <div id="alphabetGrid" class="alphabet-grid" role="group" aria-label="Alphabet clip counts"></div>
+
+        <div class="alphabet-controls">
+          <label class="field inline-field">
+            <span>Selected letter</span>
+            <select id="alphabetLetter"></select>
+          </label>
+          <div class="controls inline-controls">
+            <button class="primary" id="saveAlphabet" type="button" disabled>Record letter clip</button>
+            <button class="accent-btn" id="trainAlphabet" type="button" disabled>Train alphabet model</button>
+          </div>
+        </div>
+        <p class="hint" id="alphabetMessage" aria-live="polite"></p>
+      </article>
+    </section>
+
+    <!-- ==================== DICTIONARY PAGE ==================== -->
+    <section id="dictionary" class="page" hidden>
+      <div class="page-intro">
+        <div class="eyebrow">VOCABULARY BROWSER</div>
+        <h1>Sign dictionary<span class="accent">.</span></h1>
+        <p>Search all 262 trained ISL signs, filter by category, or replay your saved personal sign recordings.</p>
+      </div>
+
+      <article class="panel glass-card">
+        <div class="panel-head wrap-head">
+          <div>
+            <span class="kicker">TRAINED ISL MODEL</span>
+            <h2>Browse vocabulary <span class="muted-count" id="vocabCount"></span></h2>
+          </div>
+          <div class="search-wrap">
+            <input type="search" id="vocabularySearch" placeholder="Search 262 ISL signs…" aria-label="Search ISL vocabulary">
+          </div>
+        </div>
+
+        <div class="category-bar" id="categoryBar" role="tablist" aria-label="Sign categories"></div>
+        <div id="vocabularyList" class="vocabulary-list" aria-live="polite"></div>
+      </article>
+
+      <article class="panel glass-card replay-panel">
+        <div class="panel-head">
+          <div>
+            <span class="kicker">PERSONAL LIBRARY</span>
+            <h2>Replay saved recordings</h2>
+          </div>
+        </div>
+        <form id="dictionaryForm" class="inline-form">
+          <input id="dictionaryLabel" required maxlength="60" placeholder="Enter a saved personal sign label">
+          <button class="primary" type="submit">Find recording</button>
+        </form>
+        <video id="dictionaryVideo" controls playsinline hidden></video>
+        <p class="hint" id="dictionaryMessage" aria-live="polite">Enable video saving in Sign builder to add replay recordings.</p>
+      </article>
+    </section>
+
+    <!-- ==================== SETTINGS PAGE ==================== -->
+    <section id="settings" class="page" hidden>
+      <div class="page-intro">
+        <div class="eyebrow">PREFERENCES &amp; PRIVACY</div>
+        <h1>Settings<span class="accent">.</span></h1>
+        <p>Customize accessibility, speech output, landmark visualization, and local storage preferences.</p>
+      </div>
+
+      <div class="settings-grid">
+        <article class="panel glass-card settings-panel">
+          <span class="kicker">RECOGNITION &amp; SPEECH</span>
+          <h2>Workflow preferences</h2>
+          <label class="setting-toggle">
+            <div>
+              <strong>Save recognition history</strong>
+              <small>Store predicted signs locally in this browser</small>
+            </div>
+            <input type="checkbox" id="saveHistory">
+          </label>
+          <label class="setting-toggle">
+            <div>
+              <strong>Auto-speak confident signs</strong>
+              <small>Automatically read accepted predictions aloud</small>
+            </div>
+            <input type="checkbox" id="autoSpeak">
+          </label>
+          <label class="setting-toggle">
+            <div>
+              <strong>Show live hand landmarks</strong>
+              <small>Draw real-time MediaPipe hand skeleton on webcam feed</small>
+            </div>
+            <input type="checkbox" id="settingsLandmarks">
+          </label>
+        </article>
+
+        <article class="panel glass-card settings-panel">
+          <span class="kicker">ACCESSIBILITY</span>
+          <h2>Display options</h2>
+          <label class="setting-toggle">
+            <div>
+              <strong>High contrast mode</strong>
+              <small>Stronger borders and maximum foreground contrast</small>
+            </div>
+            <input type="checkbox" id="contrast">
+          </label>
+          <label class="setting-toggle">
+            <div>
+              <strong>Large text mode</strong>
+              <small>Increase typography scale across the workspace</small>
+            </div>
+            <input type="checkbox" id="largeText">
+          </label>
+        </article>
+      </div>
+
+      <article class="panel glass-card privacy-card">
+        <span class="kicker">PRIVACY &amp; DATA</span>
+        <h2>How your video is processed</h2>
+        <p class="hint">Webcam clips are sent directly to your configured SignBridge Python backend strictly for landmark extraction and sign recognition. Clips are deleted from temporary storage immediately after processing. Personal examples and recordings are stored only when you explicitly choose to save them.</p>
+      </article>
+    </section>
+  </main>
+
+  <!-- CAMERA PERMISSION GUIDE MODAL -->
+  <div class="modal-backdrop" id="cameraHelpModal" hidden role="dialog" aria-modal="true" aria-labelledby="cameraHelpTitle">
+    <div class="modal glass-card">
+      <div class="panel-head">
+        <h2 id="cameraHelpTitle">Camera permission guide</h2>
+        <button class="ghost-btn" id="closeCameraHelp" type="button" aria-label="Close guide">✕</button>
+      </div>
+      <div class="help-steps">
+        <div class="help-step">
+          <strong>Desktop Chrome / Edge</strong>
+          <p>Click the lock or tune icon in the address bar → set <em>Camera</em> to <em>Allow</em> → refresh the page.</p>
+        </div>
+        <div class="help-step">
+          <strong>Mobile Chrome (Android)</strong>
+          <p>Tap the lock icon beside the URL → <em>Permissions</em> → <em>Camera</em> → <em>Allow</em>. Use the flip icon to switch between front and rear cameras.</p>
+        </div>
+        <div class="help-step">
+          <strong>Mobile Safari (iOS)</strong>
+          <p>Ensure you are on <code>https://</code> or <code>localhost</code>. Go to <em>Settings → Safari → Camera → Allow</em>, then reload SignBridge.</p>
+        </div>
+        <div class="help-step">
+          <strong>No webcam?</strong>
+          <p>Use the <em>Video Upload</em> dropzone below the camera to test any saved WebM, MP4, or MOV clip directly with the real ISL model.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="footer">
+    <div><strong>SignBridge</strong> · Indian Sign Language Translation Platform</div>
+    <div>CNN + GRU (262 signs) · Built with FastAPI, ONNX Runtime &amp; MediaPipe</div>
+  </footer>
+</body>
+</html>

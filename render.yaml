@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: signbridge-isl
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: SIGNBRIDGE_CPU_ONLY
+        value: "1"
+      - key: SIGNBRIDGE_READ_ONLY
+        value: "1"
+      - key: SIGNBRIDGE_CORS_ORIGINS
+        value: "*"
+
